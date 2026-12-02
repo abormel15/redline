@@ -8529,7 +8529,7 @@ try { HELP.push(['Choosing what goes in a report', ['Every report that lists mar
 Object.assign(RDX, { reportChooser, reportDialog, runReport, RC_FOR, rcKind, RF: () => RF_ONLY });
 
 /* ---------- V81: hold-to-straighten sign, and which version is running ---------- */
-const BUILD = '86.107 · Nov 24 2026 · iPad edition';
+const BUILD = '86.108 · Dec 2 2026 · iPad edition';
 try { const st = document.createElement('style'); st.textContent = `#snapCue{position:fixed;z-index:60;pointer-events:none;padding:6px 12px;border-radius:999px;background:#17212b;color:#fff;font:600 14px var(--ui,system-ui);box-shadow:0 2px 10px #0004;opacity:0;transform:scale(.6);transition:opacity .12s,transform .12s;white-space:nowrap}
 #snapCue.on{opacity:1;transform:scale(1);animation:snapPop .32s ease-out}@keyframes snapPop{0%{transform:scale(.6)}55%{transform:scale(1.15)}100%{transform:scale(1)}}`; document.head.appendChild(st); } catch (e) {}
 // the sign never outlives the stroke, whatever ends it
@@ -9341,7 +9341,10 @@ const sbHdr = extra => Object.assign({ apikey: SB86.key }, extra || {});
 async function sbRefresh() { const s = sbSess(); if (!s || !s.refresh_token) return null; if (SBS.refreshing) return SBS.refreshing;
   SBS.refreshing = (async () => { try { const r = await fetch(SB86.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: sbHdr({ 'Content-Type': 'application/json' }), body: JSON.stringify({ refresh_token: s.refresh_token }) });
       if (r.ok) { const j = await r.json(); const n = sessOf(j); if (!n.user.id) n.user = s.user; sbSave(n); return n; }
-      if (r.status === 400 || r.status === 401 || r.status === 403) { sbSignedOut('expired'); return null; } return s; /* network or server trouble: keep what we have */ }
+      if (r.status === 400 || r.status === 401 || r.status === 403) { /* SYNCSAFE86: sign out only when the sign-in service itself says the session is gone. A paused or half-awake project, or a gateway page, can also answer 4xx: that is not a reason to sign anyone out. */
+        let j = null; try { j = await r.clone().json(); } catch (e2) {} const txt = j && typeof j === 'object' ? [j.error_code, j.error, j.msg, j.message, j.error_description].filter(x => typeof x === 'string').join(' ') : '';
+        if (txt && !/paus/i.test(txt) && /refresh[ _]?token|invalid[ _]grant|session[ _]?(not[ _]found|expired|id)|user[ _]?(not[ _]found|banned)|bad[ _]jwt|invalid jwt/i.test(txt)) { sbSignedOut('expired'); return null; } return s; }
+      return s; /* network or server trouble: keep what we have */ }
     catch (e) { return s; } finally { SBS.refreshing = null; } })(); return SBS.refreshing; }
 async function sbToken() { const s = sbSess(); if (!s) return null; if ((s.expires_at || 0) * 1000 - Date.now() < 120000) return sbRefresh(); return s; }
 async function sbRaw(path, init, auth) { init = init || {}; const h = sbHdr(init.headers); let s = null;
@@ -9764,6 +9767,10 @@ Object.assign(RDX, { EDTX86, unreadable86, editAllText86: () => editAllText(), d
    under ⋯ More › What's new, and in Help. Build.py bumps the label; add an entry here for anything the user would notice. */
 const RELNOTES86 = true;
 const RELNOTES = [
+  { v: '86.108', date: 'Dec 2, 2026', items: [
+    'If the account server is paused (its host pauses a free server after a quiet week), nothing is lost and you are not signed out. Your work stays on the device, Redline says plainly what happened and how to wake the server, and when it is back it reconnects by itself and sends what changed in the meantime.',
+    'Sync now: under Settings › Redline account and Files › More. It sends what is newer here, brings down what is only in the account, and tells you the result. Settings shows when this device last synced.',
+    'A failed connection is now tried again by itself (when you come back to the app, when the network returns, and on a timer) instead of waiting for the next time the app is opened.' ] },
   { v: '86.107', date: 'Nov 24, 2026', items: [
     'Organize looks for the folders you already have before making any new one — at any depth, and loosely: “106 S Lee St bld plan” goes into “106 South Lee”, CAM finds “Cameron Oaks”, and a document named like ones already in a folder joins them there.',
     'More ways to sort: by Project name, Kind of document (drawings, forms, contracts and money, schedules, manuals and specs, photos and scans, notes and letters), Month or Year — and a second level inside each folder (“Then by”), such as Project and then Kind.',
@@ -10798,6 +10805,85 @@ try { const sortB = $('flSort'); if (ORGANIZE86 && sortB && !document.getElement
 window.__rdOrganizeItems86 = () => ORGANIZE86 ? [{ label: 'Organize into folders…', icon: 'folder', fn: () => organizeDialog86() }, ...(store.get('lastOrg86', null) ? [{ label: 'Undo the last Organize', icon: 'undo', fn: () => orgUndo86() }] : []), '-'] : [];
 HELP.push(['Organize: loose documents into folders', ['In Files, press Organize (next to Sort). It sorts the documents lying loose in the folder you are looking at. Folders you already have are used first, in any subfolder: a document goes where its name fits the folder’s name (106 S Lee St fits “106 South Lee”; CAM fits “Cameron Oaks”) or where documents named like it already are. Only the rest gets new folders.', 'Group by project name, kind of document (drawings, forms, contracts and money, schedules, manuals and specs, photos and scans, notes and letters), month or year, and add a second level inside each folder if you like. Show opens a folder’s documents so single ones can be unticked; a folder name can be typed over. Undo, on the bar that appears or under More, puts everything back.']]);
 Object.assign(RDX, { ORGANIZE86, orgPlan86, orgApply86, orgUndo86, organizeDialog86, orgToks86, orgStart86, orgScore86, orgKind86, orgFits86 });
+
+/* ---------- SYNCSAFE86 (iPad edition): a paused account server costs nothing, and Sync now ----------
+   Dec 2 2026. Supabase warned that the free project behind the Redline account would be paused after a quiet week.
+   Alexander: "I want to make sure I don't lose anything if it does pause … I don't want to have to sign in every time, or maybe
+   a manual sync button. What's best and will work?"
+   What was already true (V85 + SYNC86): every change is saved on the device first; on connecting, cloudReconcile() sends every
+   document that is newer here than in the account; documents that are only in the account are brought down in the background.
+   What this part adds:
+   1. Nobody is signed out because the server is paused or unreachable (the rule itself is in app84 sbRefresh): only the sign-in
+      service saying "that session is gone" signs out.
+   2. The app knows the difference between "you may not" and "the server is not there" (paused = HTTP 540, 5xx, no answer).
+      While it is not there: the document tag says the work is kept on this device, a paused server gets one plain dialog saying
+      what that means and how to wake it, and nothing else changes.
+   3. It reconnects by itself — when the app comes back to the front, when the network returns, and on a slow timer — and then
+      sends what changed here in the meantime. Before, a failed connection at start was not tried again until the next start.
+   4. Sync now (Settings › Redline account, Files › More, and the tag on the document): sends what is newer here, brings down
+      what is only in the account, and says what happened. Settings shows when this device last synced.
+   What an app cannot do: remind anyone while it is closed. Keeping the server awake is done from outside (build/keepawake,
+   a scheduled GitHub job that reads the database every day). */
+const SYNCSAFE86 = true;
+const SY = { down: null, timer: 0, tries: 0, busy: false, running: false, told: {}, last: store.get('lastSync86', null) };
+const SY_DASH = 'https://supabase.com/dashboard/project/' + ((/^https:\/\/([a-z0-9]+)\.supabase\.co/.exec(SB86.url) || [])[1] || '_');
+/* "the server is not there" (as opposed to "you may not"): paused, server trouble, or no answer at all */
+function syKind86(e) { if (!e) return null; const st = e.status || 0, m = String((e && (e.msg || e.message)) || ''); if (st === 540 || /project.*paus|paus.*project/i.test(m)) return 'paused'; if (st >= 500 || e.code === 'store_unavailable') return 'down'; if (e instanceof TypeError || /failed to fetch|networkerror|load failed|network request failed/i.test(m)) return 'noanswer'; return null; }
+/* no readable answer: is the internet gone, or is the server there but not serving (which is what a paused project looks like when its reply cannot be read)? */
+async function syProbe86() { if (navigator.onLine === false) return 'offline'; try { await fetch(SB86.url + '/auth/v1/health', { mode: 'no-cors', cache: 'no-store' }); return 'paused?'; } catch (e) { return 'offline'; } }
+const syDelay86 = () => { const d = window.__rdSyDelays86 || [20000, 60000, 120000, 300000, 600000]; return d[Math.min(SY.tries, d.length - 1)]; };
+function syArm86() { clearTimeout(SY.timer); if (!SYNCSAFE86 || !sbSess()) return; SY.timer = setTimeout(() => { if (document.visibilityState === 'visible') syReconnect86(); else syArm86(); }, syDelay86()); }
+function syTag86() { try { const t = $('syncTag'); if (!t) return; if (SY.down && sbSess() && !S.sample && S.pages.length) { t.hidden = false; t.className = 'warn'; t.textContent = SY.down.kind === 'paused' || SY.down.kind === 'paused?' ? 'Account paused · kept on this device' : 'Not synced yet · kept on this device'; t.title = 'Tap to try syncing now'; } else if (t.title === 'Tap to try syncing now') t.title = 'Where this document is kept'; } catch (e) {} }
+function syPausedDialog86(kind) { const sure = kind === 'paused'; const md = modal(`<h3>${sure ? 'Your account server is paused' : 'Your account server is not answering'}</h3>
+  <p>${sure ? 'Supabase pauses a free project after a quiet week.' : 'It is reachable but not serving. After a quiet week that usually means Supabase has paused it.'} <b>Nothing is lost.</b></p>
+  <ul style="margin:0 0 10px 18px;padding:0;line-height:1.5"><li>Everything you have opened on this device is still here and still opens.</li><li>You are still signed in. There is nothing to sign in to again.</li><li>Changes you make now are kept on this device and sent by themselves when the server is back.</li></ul>
+  <p class="muted" style="font-size:13.5px">To wake it: whoever owns the server opens the Supabase dashboard, chooses the project and presses <b>Resume project</b>. It takes a few minutes. Redline reconnects by itself, or press Sync now.</p>
+  <div class="acts"><a class="btn line" id="syDash" href="${SY_DASH}" target="_blank" rel="noopener">Open the Supabase dashboard</a><button class="btn solid" id="syOk">OK</button></div>`); md.querySelector('#syOk').onclick = md.close; return md; }
+async function syMark86(kind, e, quiet) { if (kind === 'noanswer') kind = await syProbe86(); const first = !SY.down; SY.down = { kind, t: SY.down ? SY.down.t : Date.now(), status: e && e.status || 0 }; SY.tries++; syTag86(); syArm86();
+  if (quiet) return kind; const paused = kind === 'paused' || kind === 'paused?';
+  if (paused && !SY.told.paused) { SY.told.paused = true; try { if (!document.querySelector('.scrim')) syPausedDialog86(kind); else toast('Your account server is paused. Nothing is lost: your work is kept on this device and sent when the server is back.', 8000); } catch (x) {} }
+  else if (!paused && first && !SY.told.down) { SY.told.down = true; toast(kind === 'offline' ? 'No connection to your Redline account. Your work is kept on this device and sent when the connection is back.' : 'Could not reach your Redline account just now. Your work is kept on this device and sent later.', 7000); }
+  return kind; }
+function syUp86(quiet) { const was = SY.down; SY.down = null; SY.tries = 0; clearTimeout(SY.timer); SY.told = {}; CL.warned = false; SY.last = { t: Date.now() }; store.set('lastSync86', SY.last); syTag86(); if (was && !quiet) toast(CL.dirty.size ? 'Back in touch with your Redline account. Sending what changed on this device…' : 'Back in touch with your Redline account.', 4500); }
+/* cloudFail is where every sync error ends up: sort out "not there" from the rest */
+const cloudFailSy86 = cloudFail; cloudFail = function (e) { if (!SYNCSAFE86 || !sbSess()) return cloudFailSy86.apply(this, arguments); const k = syKind86(e); if (k) { console.warn(e); try { setSync('err'); } catch (x) {} syMark86(k, e); return; } syArm86(); return cloudFailSy86.apply(this, arguments); };
+const setSyncSy86 = setSync; setSync = function (s) { const r = setSyncSy86.apply(this, arguments); try { if (s === 'ok' && sbSess()) { if (SY.down) syUp86(); else if (!SY.last || Date.now() - SY.last.t > 60000) { SY.last = { t: Date.now() }; store.set('lastSync86', SY.last); } } syTag86(); } catch (e) {} return r; };
+/* try again: connect if not connected, otherwise look at the account again and send what is newer here */
+async function syReconnect86(manual) { if (!SYNCSAFE86 || SY.busy || !sbSess() || window.__rdNoAccount86) return false; SY.busy = true;
+  try { if (!CL.db) sbAttach(); if (!CL.on) { await cloudConnect(); if (CL.on) setTimeout(sbResendPdfs, 2500); } else { await cloudList(); await cloudReconcile(); } if (CL.on) { try { await CL.q; } catch (e) {} } if (!SY.down || CL.sync !== 'err') syUp86(manual); if (!$('files').hidden) renderFiles(); return true; }
+  catch (e) { const k = syKind86(e); if (k) await syMark86(k, e, true); else { console.warn('reconnect', e); syArm86(); if (manual) throw e; } return false; } finally { SY.busy = false; } }
+const syWant86 = () => SYNCSAFE86 && sbSess() && (SY.down || (CL.on && CL.dirty.size && CL.sync === 'err'));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && syWant86()) syReconnect86(); });
+window.addEventListener('online', () => { if (syWant86()) syReconnect86(); });
+const syWhen86 = t => { if (!t) return 'not yet on this device'; const d = new Date(t), now = new Date(), same = d.toDateString() === now.toDateString(), y = new Date(now.getTime() - 86400000).toDateString() === d.toDateString(); const tm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); return same ? 'today ' + tm : y ? 'yesterday ' + tm : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + tm; };
+/* Sync now: send what is newer here, bring down what is only in the account, say what happened */
+async function syncNow86() { if (!SYNCSAFE86 || window.__rdNoAccount86) return null; if (!sbSess()) { signInDialog86(); return null; } if (SY.running) return null; SY.running = true; let out = {};
+  const md = modal(`<h3>Sync</h3><p id="syMsg">Syncing with your Redline account…</p><div id="syMore" class="muted" style="font-size:13.5px;line-height:1.5"></div><div class="acts"><button class="btn solid" id="syClose" disabled>Close</button></div>`), msg = md.querySelector('#syMsg'), more = md.querySelector('#syMore'), acts = md.querySelector('.acts'); md.querySelector('#syClose').onclick = md.close;
+  try { if (!S.sample && S.pages.length) await saveDocNow(); if (!CL.db) sbAttach();
+    if (!CL.on) { await cloudConnect(); if (CL.on) setTimeout(sbResendPdfs, 2500); } else { await cloudList(); await cloudReconcile(); }
+    if (!CL.on) out.off = true; else { for (let i = 0; i < 240; i++) { try { await CL.q; } catch (e) {} if (!CL.dirty.size || SY.down) break; await new Promise(r => setTimeout(r, 250)); }
+      if (SY.down) out.down = SY.down.kind; else { try { await Promise.race([cloudRestoreAll(), new Promise(r => setTimeout(r, 20000))]); } catch (e) {} out.left = CL.dirty.size; out.remote = S.lib.filter(d => d.remote).length; out.docs = S.lib.filter(d => !isTplSafe(d) && !d.shared).length; out.big = [...CL.rows.values()].filter(r => r && r.tooBig).length; out.ok = !out.left; if (out.ok) syUp86(true); } } }
+  catch (e) { const k = syKind86(e); if (k) out.down = await syMark86(k, e, true); else { out.err = String(e && (e.msg || e.message) || e); console.warn('sync now', e); } }
+  finally { SY.running = false; }
+  try { const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    if (out.down === 'paused' || out.down === 'paused?') { SY.told.paused = true; msg.innerHTML = `<b>${out.down === 'paused' ? 'The account server is paused.' : 'The account server is not answering; most likely it is paused.'}</b> Nothing is lost.`; more.innerHTML = 'Everything you have opened on this device is still here, you are still signed in, and changes are kept here until the server is back. To wake it, the owner opens the Supabase dashboard, chooses the project and presses <b>Resume project</b>; then press Sync now again.'; const a = document.createElement('a'); a.className = 'btn line'; a.id = 'syDash'; a.href = SY_DASH; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Open the Supabase dashboard'; acts.prepend(a); }
+    else if (out.down) { msg.innerHTML = `<b>${out.down === 'offline' ? 'No connection right now.' : 'Could not reach your Redline account just now.'}</b>`; more.textContent = 'Your work is kept on this device. Redline tries again by itself, or press Sync now once you are back online.'; }
+    else if (out.off) { msg.innerHTML = '<b>You are signed in, but syncing is turned off.</b>'; more.textContent = 'Turn it on under Settings › Storage › Keep in my Redline account.'; }
+    else if (out.err) { msg.innerHTML = '<b>That did not finish.</b>'; more.textContent = out.err + ' Your work is kept on this device.'; }
+    else { msg.innerHTML = out.ok ? `<b>Everything is in sync ✓</b>` : `<b>${pl(out.left, 'document')} could not be sent yet.</b>`; const bits = [`${pl(out.docs, 'document')} on this device${out.ok ? ', all in your account' : ''}.`]; if (out.remote) bits.push(`${pl(out.remote, 'document')} in your account ${out.remote === 1 ? 'is' : 'are'} still coming down to this device (or wait${out.remote === 1 ? 's' : ''} for ${out.remote === 1 ? 'its' : 'their'} PDF: open ${out.remote === 1 ? 'it' : 'them'} from Files).`); if (out.big) bits.push(`${pl(out.big, 'document')} too large for the account ${out.big === 1 ? 'stays' : 'stay'} on the device${out.big === 1 ? ' it is' : 's they are'} on.`); if (!sbPdfs()) bits.push('PDFs are set to stay on each device; markups, folders and settings are in the account.'); bits.push('Last synced: ' + syWhen86(SY.last && SY.last.t) + '.'); more.textContent = bits.join(' '); } } catch (e) { console.warn(e); }
+  try { md.querySelector('#syClose').disabled = false; } catch (e) {} SY.out = out; if (!$('files').hidden) renderFiles(); return out; }
+/* Settings › Redline account: when it last synced, what is waiting, and the button */
+const settingsDialogSy86 = settingsDialog; settingsDialog = function () { const r = settingsDialogSy86.apply(this, arguments); try { if (!SYNCSAFE86 || !sbSess()) return r; const md = [...document.querySelectorAll('.scrim .modal')].pop(), box = md && md.querySelector('#sbAcct'); if (!box || box.querySelector('#syRow')) return r;
+    const row = document.createElement('div'); row.id = 'syRow'; row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel)';
+    const t = document.createElement('div'); t.id = 'syLine'; t.style.cssText = 'font-size:13.5px;line-height:1.4'; const paused = SY.down && (SY.down.kind === 'paused' || SY.down.kind === 'paused?');
+    t.innerHTML = SY.down ? `<b style="color:var(--danger,#c0392b)">${paused ? 'Account server paused' : 'Not connected right now'}</b><div style="color:var(--muted)">Your work is kept on this device and sent when it is back. You stay signed in.</div>` : `<b>Last synced ${syWhen86(SY.last && SY.last.t)}</b><div style="color:var(--muted)">${CL.on ? (CL.dirty.size ? CL.dirty.size + ' waiting to be sent. ' : '') + 'It syncs by itself while you work; you stay signed in until you sign out.' : 'Syncing is off (Storage, below).'}</div>`;
+    const b = document.createElement('button'); b.className = 'btn solid'; b.id = 'syNow'; b.textContent = 'Sync now'; b.onclick = () => { md.parentElement.remove(); syncNow86(); }; row.append(t, b); const first = box.firstElementChild; if (first) first.after(row); else box.appendChild(row); } catch (e) { console.warn(e); } return r; };
+/* the tag on the document: while the server is away, a tap tries again (otherwise it opens Files, as before) */
+try { const t = $('syncTag'), was = t.onclick; t.onclick = function (e) { if (SYNCSAFE86 && SY.down && sbSess()) return syncNow86(); return was && was.apply(this, arguments); }; } catch (e) {}
+/* Files › More: Sync now, while signed in (rides on the hook at the top of that menu) */
+try { const before = window.__rdOrganizeItems86; window.__rdOrganizeItems86 = () => { const a = typeof before === 'function' ? before() : []; return SYNCSAFE86 && sbSess() && !window.__rdNoAccount86 ? [...a, { label: SY.down ? 'Sync now (account not connected)' : 'Sync now', icon: 'cloud', fn: () => syncNow86() }, '-'] : a; }; } catch (e) {}
+if (!window.__rdNoAccount86) HELP.push(['Sync now, and what happens if the account server is paused', ['Redline syncs by itself while you work and you stay signed in until you sign out. Sync now (Settings › Redline account, or Files › More) sends anything that is newer on this device, brings down anything that is only in the account, and tells you the result. Settings shows when this device last synced.', 'The free account server is paused by its host after a quiet week. If that happens nothing is lost: what you have opened on a device stays on it, you stay signed in, and changes are kept on the device and sent when the server is back. The owner wakes it in the Supabase dashboard with Resume project.']]);
+Object.assign(RDX, { SYNCSAFE86, SY86: () => SY, syncNow86, syReconnect86, syKind86 });
 
 /* ---------- wiring ---------- */
 function nameDialog() { const m = modal(`<h3>Your name on markups</h3><p>Saved with each markup and shown in the markup list and on dated stamps.</p><label>Name<input type="text" id="auName" maxlength="60" autocomplete="name"></label>

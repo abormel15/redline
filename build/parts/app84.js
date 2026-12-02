@@ -27,7 +27,10 @@ const sbHdr = extra => Object.assign({ apikey: SB86.key }, extra || {});
 async function sbRefresh() { const s = sbSess(); if (!s || !s.refresh_token) return null; if (SBS.refreshing) return SBS.refreshing;
   SBS.refreshing = (async () => { try { const r = await fetch(SB86.url + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: sbHdr({ 'Content-Type': 'application/json' }), body: JSON.stringify({ refresh_token: s.refresh_token }) });
       if (r.ok) { const j = await r.json(); const n = sessOf(j); if (!n.user.id) n.user = s.user; sbSave(n); return n; }
-      if (r.status === 400 || r.status === 401 || r.status === 403) { sbSignedOut('expired'); return null; } return s; /* network or server trouble: keep what we have */ }
+      if (r.status === 400 || r.status === 401 || r.status === 403) { /* SYNCSAFE86: sign out only when the sign-in service itself says the session is gone. A paused or half-awake project, or a gateway page, can also answer 4xx: that is not a reason to sign anyone out. */
+        let j = null; try { j = await r.clone().json(); } catch (e2) {} const txt = j && typeof j === 'object' ? [j.error_code, j.error, j.msg, j.message, j.error_description].filter(x => typeof x === 'string').join(' ') : '';
+        if (txt && !/paus/i.test(txt) && /refresh[ _]?token|invalid[ _]grant|session[ _]?(not[ _]found|expired|id)|user[ _]?(not[ _]found|banned)|bad[ _]jwt|invalid jwt/i.test(txt)) { sbSignedOut('expired'); return null; } return s; }
+      return s; /* network or server trouble: keep what we have */ }
     catch (e) { return s; } finally { SBS.refreshing = null; } })(); return SBS.refreshing; }
 async function sbToken() { const s = sbSess(); if (!s) return null; if ((s.expires_at || 0) * 1000 - Date.now() < 120000) return sbRefresh(); return s; }
 async function sbRaw(path, init, auth) { init = init || {}; const h = sbHdr(init.headers); let s = null;

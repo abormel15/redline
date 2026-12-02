@@ -20,7 +20,7 @@ s = s.replace(m.group(0), f"const BUILD = '{ver} · {date} · shared copy';")
 p.write_text(s)
 # guide: no account card, no "in your account"
 g = OUT / 'guide' / 'index.html'; t = g.read_text()
-t2, n = re.subn(r'<article class="card c-slate" id="account".*?</article>', '', t, count=1, flags=re.S); assert n == 1, 'guide account card'
+t2, n = re.subn(r'<article class="card[^"]*" id="(?:account|syncnow)".*?</article>', '', t, flags=re.S); assert n == 2, 'guide account cards (account, syncnow)'
 k = 'your documents on the device and in your account'; assert t2.count(k) >= 1; t2 = t2.replace(k, 'your documents kept on this device')
 g.write_text(t2)
 # service worker: separate cache names, version from the content

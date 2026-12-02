@@ -67,6 +67,12 @@ SECTIONS = [
    ('drag', None, 'Drag it onto a <b>folder card</b>, or onto <b>Projects</b> or a parent folder in the path above the cards.'),
    ('tap', None, 'Select several first (the <b>Select</b> button) and they move together.')],
    note='A quick swipe still scrolls. A folder cannot be dropped into itself. “Move to a folder” in the card’s … menu still works too.'),
+  dict(id='syncnow', title='Sync now, and if the account server is paused', icon='account', clip=None, keys='sync now account paused supabase signed in keep last synced reconnect manual', steps=[
+   ('look', None, 'Redline syncs by itself while you work, and you stay signed in until you sign out. There is nothing to do each time you open it.'),
+   ('tap', None, '<b>Sync now</b> is under <b>Settings › Redline account</b> and <b>Files › More</b>. It sends anything newer on this device, brings down anything that is only in the account, and tells you the result. Settings shows when this device last synced.'),
+   ('look', None, 'The free account server is paused by its host after a quiet week. If that happens <b>nothing is lost</b>: what you have opened on a device stays on it, you stay signed in, and changes are kept on the device.'),
+   ('tap', None, 'To wake it, open the Supabase dashboard, choose the project and press <b>Resume project</b>. Redline reconnects by itself and sends what changed in the meantime.')],
+   note='A scheduled job reads the account database every day so that a quiet week does not pause it. The tag on a document says “Account paused · kept on this device” while the server is away; tap it to try again.'),
   dict(id='organize', title='Organize: loose documents into folders in one press', icon='folder', clip=None, keys='organize auto sort folders project kind month year existing subfolders tidy clean up files undo', steps=[
    ('tap', None, 'In <b>Files</b>, press <b>Organize</b> (next to Sort). It is also the first line under <b>More</b>.'),
    ('look', None, 'Folders you <b>already have</b> are used first, wherever they sit: “106 S Lee St survey” goes into your “106 South Lee” folder, <b>CAM</b> finds “Cameron Oaks”, and a document named like ones already in a folder joins them. Only what fits nowhere gets a new folder.'),

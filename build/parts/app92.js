@@ -4,6 +4,10 @@
    under ⋯ More › What's new, and in Help. Build.py bumps the label; add an entry here for anything the user would notice. */
 const RELNOTES86 = true;
 const RELNOTES = [
+  { v: '86.108', date: 'Dec 2, 2026', items: [
+    'If the account server is paused (its host pauses a free server after a quiet week), nothing is lost and you are not signed out. Your work stays on the device, Redline says plainly what happened and how to wake the server, and when it is back it reconnects by itself and sends what changed in the meantime.',
+    'Sync now: under Settings › Redline account and Files › More. It sends what is newer here, brings down what is only in the account, and tells you the result. Settings shows when this device last synced.',
+    'A failed connection is now tried again by itself (when you come back to the app, when the network returns, and on a timer) instead of waiting for the next time the app is opened.' ] },
   { v: '86.107', date: 'Nov 24, 2026', items: [
     'Organize looks for the folders you already have before making any new one — at any depth, and loosely: “106 S Lee St bld plan” goes into “106 South Lee”, CAM finds “Cameron Oaks”, and a document named like ones already in a folder joins them there.',
     'More ways to sort: by Project name, Kind of document (drawings, forms, contracts and money, schedules, manuals and specs, photos and scans, notes and letters), Month or Year — and a second level inside each folder (“Then by”), such as Project and then Kind.',

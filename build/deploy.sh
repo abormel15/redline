@@ -20,12 +20,16 @@ if [ "${PROMOTE:-}" = 1 ]; then
   rm -rf stable; mkdir stable; (cd "$ST" && tar cf - .) | tar xf - -C stable
 fi
 cp "$B/NOTES.md" BUILD-NOTES.md
+# the scheduled job that keeps the account server awake (the wipe above removed .github; put it back every time)
+mkdir -p .github/workflows build/keepawake
+cp "$B/keepawake/keep-account-awake.yml" .github/workflows/keep-account-awake.yml
+cp "$B/keepawake/keep-account-awake.yml" build/keepawake/
 mkdir -p build/guide build/audit
 cp -r "$B/parts" build/
 cp "$B"/{patches.py,build.py,make_stable.py,deploy.sh,theme.css,boot.js,sw.js,manifest.webmanifest,icon.svg,serial.txt,supabase.sql} build/
 cp "$B/guide/build_guide.py" build/guide/
 cp /home/claude/markup/rec.js build/
-cp /home/claude/markup/{tw.js,aud_lib.js,aud1.js,aud2.js,aud3.js,aud4.js,tstable.js,t145.js,t146.js,t147.js,t148.js,t149.js} build/audit/
+cp /home/claude/markup/{tw.js,aud_lib.js,aud1.js,aud2.js,aud3.js,aud4.js,tstable.js,t145.js,t146.js,t147.js,t148.js,t149.js,t150.js,fakesb.js} build/audit/
 git add -A
 if [ "${PROMOTE:-}" != 1 ] && ! git diff --cached --quiet -- stable; then
   echo "REFUSED: this deploy would change stable/. Nothing was pushed."; git reset -q --hard origin/main; exit 1

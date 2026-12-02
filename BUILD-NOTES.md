@@ -461,3 +461,27 @@ folder's exact name, and only folders directly in view.
 - Not done: reading inside documents to decide (page size, text) — a saved document can be many MB with its pictures; names and
   dates only. No AI in this edition.
 - stable/ not promoted (still 86.103).
+
+## 86.108 (Dec 2 2026) — a paused account server costs nothing; Sync now; keep-awake job
+
+Supabase emailed on Dec 1 that the free project (qionjysqxjgddoepknaq) would be paused for low activity. Alexander: make sure
+nothing is lost if it pauses; no signing in every time; maybe a manual sync button; what is best and will work?
+
+- Already true before this build (checked in code): every change is saved on the device first; `cloudReconcile()` sends each
+  document that is newer here than in the account at every connect; `cloudRestoreAll()`/`pullRemotes()` bring account-only
+  documents down in the background. So a device that has been open while signed in holds full copies.
+- `parts/app84.js` `sbRefresh`: a 400/401/403 signs out only when the body is the sign-in service saying the session is gone
+  (refresh token / invalid_grant / session not found…). A paused or half-awake project or a gateway page answering 4xx no longer
+  signs anyone out. (Supabase documents HTTP 540 for a paused project; user reports show 401/400/522 in odd states.)
+- `parts/app107.js` SYNCSAFE86: `syKind86(e)` sorts "server not there" (540 = paused, 5xx, no answer; a no-cors probe tells
+  "answering but unreadable" from "offline") from real refusals. `cloudFail` wrapped: paused → one dialog per session
+  (what it means, how to resume, dashboard link), tag "Account paused · kept on this device". `syReconnect86` on
+  visibilitychange/online/timer (20 s → 10 min) reconnects and reconciles. `syncNow86()` + result dialog; Settings row
+  (`#syRow`: last synced, Sync now); Files › More "Sync now"; tapping the tag while down retries. `store lastSync86`.
+- Keep-awake: `keepawake/keep-account-awake.yml` → `.github/workflows/` on every deploy (deploy.sh; the wipe removes .github).
+  Three runs a day, four reads each of `kv` with the public key (returns `[]`). Fails red if the server does not answer.
+  Limits: Supabase does not publish the activity threshold; GitHub disables scheduled jobs in a public repo after 60 days
+  without repository activity (it emails first; re-enable under Actions, or any deploy counts as activity).
+- What an app cannot do: remind while closed. No push notifications in this edition (would need a server to send them).
+- Test `audit/t150.js` with `audit/fakesb.js` (`POST /__pause?mode=on|nocors|junk401|dead|off`): 24 checks, two devices.
+- stable/ not promoted (still 86.103; it has no account, so none of this applies to it).

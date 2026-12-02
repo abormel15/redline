@@ -1,0 +1,42 @@
+name: Keep the Redline account server awake
+
+# Supabase pauses a free project that sees too little database activity over a week
+# (their guide: a few requests to the database each day is typically enough).
+# This job reads the Redline account database a few times a day so that a quiet week does not pause it.
+# It only reads, with the app's public key (the same key that is in the app's own source), and gets back an empty list.
+# If the server does not answer, the job fails on purpose so that it shows red under Actions.
+# Source of this file: build/keepawake/keep-account-awake.yml (copied here by build/deploy.sh on every deploy).
+
+on:
+  schedule:
+    - cron: '23 5,13,21 * * *'   # 05:23, 13:23 and 21:23 UTC, every day
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read the account database
+        env:
+          SB_URL: https://qionjysqxjgddoepknaq.supabase.co
+          SB_KEY: sb_publishable_8Pc8xt7u-ZGuFKoj2U47zA_uBBsRjX5
+        run: |
+          set -u
+          good=0
+          code=000
+          for i in 1 2 3 4; do
+            code=$(curl -s -o /tmp/out.txt -w '%{http_code}' -m 30 \
+              "$SB_URL/rest/v1/kv?select=path&limit=1" \
+              -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" || true)
+            echo "read $i: HTTP ${code:-000}"
+            if [ "${code:-000}" = "200" ]; then good=$((good+1)); fi
+            sleep 4
+          done
+          if [ "$good" -lt 1 ]; then
+            echo "::error::The Redline account server did not answer (last answer: HTTP ${code:-000}). HTTP 540 means the project is paused: open https://supabase.com/dashboard/project/qionjysqxjgddoepknaq and press Resume project. Nothing is lost while it is paused."
+            exit 1
+          fi
+          echo "The account server answered $good of 4 reads."
